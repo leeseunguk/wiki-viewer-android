@@ -2,14 +2,18 @@ package me.sumj.wikiviewer.data
 
 import java.time.Instant
 
-/** Show each current note once, using its newest addition or modification. */
+/**
+ * Show each current note once, using its newest addition or modification.
+ * Merge commits are skipped: they repeat every file of the merged branch under the merge date,
+ * which would push the real latest changes out of the list.
+ */
 internal fun selectRecentDocuments(
     commits: List<CommitResponse>,
     tree: List<TreeEntry>,
 ): List<RecentDocument> {
     val paths = tree.filter { it.type == "blob" && it.path.endsWith(".md", ignoreCase = true) }
         .mapTo(hashSetOf()) { it.path }
-    return commits.flatMap { commit ->
+    return commits.filter { it.parents.size < 2 }.flatMap { commit ->
         val changedAt = Instant.parse(commit.commit?.committer?.date ?: commit.created
             ?: error("Commit has no timestamp"))
         commit.files.mapNotNull { file ->

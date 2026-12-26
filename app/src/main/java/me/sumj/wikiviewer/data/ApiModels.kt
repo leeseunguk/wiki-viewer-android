@@ -22,8 +22,12 @@ data class CommitUser(val date: String? = null)
 data class CommitDetails(val committer: CommitUser? = null)
 
 @Serializable
+data class CommitParent(val sha: String = "")
+
+@Serializable
 data class CommitResponse(
     val files: List<CommitFile> = emptyList(),
+    val parents: List<CommitParent> = emptyList(),
     val commit: CommitDetails? = null,
     val created: String? = null,
 )

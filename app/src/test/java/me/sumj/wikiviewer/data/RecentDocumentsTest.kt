@@ -97,6 +97,29 @@ class RecentDocumentsTest {
     }
 
     @Test
+    fun mergeCommitDoesNotHideOrRedateRealChanges() {
+        val merged = (0..39).map { "merged${it.toString().padStart(2, '0')}.md" }
+        val json = """[
+            {"created":"2026-12-26T02:34:14Z","parents":[{"sha":"a"},{"sha":"b"}],
+             "files":[${merged.joinToString { "{\"filename\":\"$it\",\"status\":\"added\"}" }}]},
+            {"created":"2026-12-26T02:32:50Z","parents":[{"sha":"c"}],
+             "files":[{"filename":"new.md","status":"added"}]},
+            {"created":"2026-12-24T12:41:54Z","parents":[{"sha":"d"}],
+             "files":[{"filename":"merged00.md","status":"added"}]}
+        ]"""
+        assertEquals(
+            listOf(
+                RecentDocument("new.md", "2026-12-26T02:32:50Z"),
+                RecentDocument("merged00.md", "2026-12-24T12:41:54Z"),
+            ),
+            selectRecentDocuments(
+                GiteaApi.json.decodeFromString<List<CommitResponse>>(json),
+                tree("new.md", *merged.toTypedArray()),
+            ),
+        )
+    }
+
+    @Test
     fun emptyHistoryOrTreeHasNoRecentDocuments() {
         assertEquals(emptyList<RecentDocument>(), selectRecentDocuments(emptyList(), tree("note.md")))
         assertEquals(emptyList<RecentDocument>(), selectRecentDocuments(
