@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">위키 뷰어</string>
+    <string name="settings">설정</string>
+    <string name="search">검색</string>
+    <string name="offline">오프라인: 캐시된 내용을 표시합니다</string>
+</resources>
