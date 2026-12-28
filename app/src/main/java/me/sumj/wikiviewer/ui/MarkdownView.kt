@@ -28,10 +28,10 @@ import me.sumj.wikiviewer.markdown.*
 @Composable
 fun MarkdownBlock(
     block: Block, repository: WikiRepository, resolver: LinkResolver, path: String,
-    onWiki: (String) -> Unit, onExternal: (String) -> Unit,
+    onWiki: (String) -> Unit, onExternal: (String) -> Unit, onRefresh: () -> Unit,
 ) {
     val inlines: @Composable (List<Inline>, TextStyle) -> Unit = { value, style ->
-        MarkdownInlines(value, style, repository, resolver, path, onWiki, onExternal)
+        MarkdownInlines(value, style, repository, resolver, path, onWiki, onExternal, onRefresh)
     }
     when (block) {
         is Block.Heading -> inlines(block.inlines, when (block.level) {
@@ -67,7 +67,7 @@ fun MarkdownBlock(
         is Block.Quote -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             Box(Modifier.width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outline))
             Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                block.blocks.forEach { MarkdownBlock(it, repository, resolver, path, onWiki, onExternal) }
+                block.blocks.forEach { MarkdownBlock(it, repository, resolver, path, onWiki, onExternal, onRefresh) }
             }
         }
         is Block.Callout -> {
@@ -84,7 +84,7 @@ fun MarkdownBlock(
                             MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         ) }
                     }
-                    block.blocks.forEach { MarkdownBlock(it, repository, resolver, path, onWiki, onExternal) }
+                    block.blocks.forEach { MarkdownBlock(it, repository, resolver, path, onWiki, onExternal, onRefresh) }
                 }
             }
         }
@@ -98,7 +98,7 @@ fun MarkdownBlock(
 @Composable
 private fun MarkdownInlines(
     values: List<Inline>, style: TextStyle, repository: WikiRepository, resolver: LinkResolver,
-    path: String, onWiki: (String) -> Unit, onExternal: (String) -> Unit,
+    path: String, onWiki: (String) -> Unit, onExternal: (String) -> Unit, onRefresh: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         var start = 0
@@ -106,7 +106,7 @@ private fun MarkdownInlines(
             if (inline is Inline.Embed || inline is Inline.Math && inline.display) {
                 if (index > start) InlineText(values.subList(start, index), style, onWiki, onExternal)
                 when (inline) {
-                    is Inline.Embed -> EmbedView(inline, repository, resolver, path, onWiki, onExternal)
+                    is Inline.Embed -> EmbedView(inline, repository, resolver, path, onWiki, onExternal, onRefresh)
                     is Inline.Math -> DisplayMath(inline.latex)
                     else -> error("Expected an embed or display formula")
                 }
@@ -188,7 +188,7 @@ private fun InlineText(
 @Composable
 private fun EmbedView(
     embed: Inline.Embed, repository: WikiRepository, resolver: LinkResolver, path: String,
-    onWiki: (String) -> Unit, onExternal: (String) -> Unit,
+    onWiki: (String) -> Unit, onExternal: (String) -> Unit, onRefresh: () -> Unit,
 ) {
     if (embed.external) {
         TextButton(onClick = { onExternal(embed.target) }) { Text(embed.alt ?: embed.target) }
@@ -203,5 +203,5 @@ private fun EmbedView(
     }
     val screenWidth = LocalConfiguration.current.screenWidthDp.coerceAtLeast(1)
     val width = (embed.width ?: screenWidth).coerceIn(1, screenWidth)
-    EmbeddedImage(resolved, embed.alt ?: embed.target, width, embed.height, repository)
+    EmbeddedImage(resolved, embed.alt ?: embed.target, width, embed.height, repository, onRefresh)
 }

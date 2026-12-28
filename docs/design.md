@@ -1,7 +1,7 @@
 # Wiki Viewer (Android) 설계
 
 Gitea 저장소에 있는 옵시디언 위키를 폰에서 **읽기 전용**으로 보는 앱이다.
-Git 클론 없이 Gitea REST API만 사용한다. 편집, 저장, push 기능은 없다.
+Git 클론 없이 Gitea REST API만 사용한다. 위키 편집과 서버 저장·push 기능은 없다. 이미지 원본을 휴대폰에 저장하는 기능은 제공한다.
 
 ## 1. 범위
 
@@ -21,7 +21,7 @@ Git 클론 없이 Gitea REST API만 사용한다. 편집, 저장, push 기능은
 | D2 | AGP 9.5.x 내장 Kotlin, Gradle Wrapper 포함 | Android Studio에서 바로 열 수 있다 |
 | D3 | 네트워크는 Retrofit + OkHttp, JSON은 kotlinx.serialization | Retrofit은 `@Streaming` 응답으로 큰 파일을 디스크에 바로 흘려 쓸 수 있다. kotlinx.serialization은 리플렉션이 없다 |
 | D4 | 마크다운 렌더러는 **자체 구현**(파서와 Compose 렌더러) | 옵시디언 문법(`![[...|600]]`, `[[...]]`, 콜아웃)을 파서 단계에서 정확히 다뤄야 하고, 단위 테스트를 순수 Kotlin(JVM)으로 돌리려면 파서가 Android에 의존하지 않아야 한다. 외부 Compose Markdown 라이브러리는 위키링크와 임베드를 확장하기 어렵고 버전 호환 위험이 있다 |
-| D5 | 이미지 디코딩은 `BitmapFactory` + `inSampleSize` 다운샘플링, 이미지 라이브러리 미사용 | 파일이 이미 캐시 디스크에 있으므로 Coil이 필요 없다. 3MB 원본을 화면 폭에 맞게 줄여서 메모리를 아낀다 |
+| D5 | 이미지 표시는 Coil 3.6.2가 로컬 캐시 파일만 디코딩한다. GIF는 API 28+ `AnimatedImageDecoder`, 그 이하는 `GifDecoder`, SVG는 `SvgDecoder`. Coil 디스크 캐시와 네트워크 fetcher는 쓰지 않고, 메모리 캐시 키에 저장소 식별·절대 경로·리비전·길이·수정 시각을 넣는다. 저장은 `CreateDocument`로 원본 바이트를 복사한다 | 캐시 파일 경로는 내용이 바뀌어도 같다. 경로만 키로 쓰면 이전 디코드가 남고, 다른 저장소의 같은 상대 경로가 섞일 수 있다. GIF/SVG를 다시 인코딩하면 애니메이션과 벡터가 깨진다 |
 | D6 | PAT는 `EncryptedSharedPreferences`(Android Keystore의 AES256 MasterKey)에 저장 | 요청 조건. 토큰은 로그, 예외 메시지, UI에 절대 출력하지 않는다. 설정 화면 입력란은 마스킹하고 "저장됨" 여부만 보여 준다 |
 | D7 | 인증은 OkHttp Interceptor로 `Authorization: token <PAT>` 헤더를 붙인다. HTTP 로깅 인터셉터는 넣지 않는다 | 헤더 유출을 막는다 |
 | D8 | 화면 이동은 navigation-compose 사용, 경로 인자는 URL 인코딩 | 한글 경로가 깨지지 않는다 |
@@ -81,13 +81,13 @@ FileCache(cacheDir/wiki) <──────┘           (트리, 노트, 이�
 
 1. **설정**: 서버 주소(기본 `https://gitea.sumj.synology.me`), 저장소 `owner/repo`(기본 `lsu1080/my-wiki`), 브랜치(기본 `main`), PAT(마스킹, 비워 두면 기존 값 유지). "연결 확인" 버튼은 트리 1쪽을 요청해 결과(성공, 파일 수, HTTP 코드)만 보여 준다. 캐시 비우기 버튼.
 2. **파일 탐색기**: 폴더 단위 목록(폴더 먼저, 이름순). 마크다운은 굵게, 강조색과 문서 아이콘으로 표시하고, 다른 파일은 흐리게 표시한다. 상단에 경로 표시, 새로고침, 검색, 설정 버튼. 오프라인이면 배너.
-3. **노트 보기**: 제목은 파일 이름. 렌더링한 본문, 이미지(로딩 중 자리 표시, 실패 시 대체 텍스트). 위키링크를 탭하면 해당 노트로 이동하고, 뒤로 가기는 스택으로 돌아간다. 외부 링크는 브라우저로 연다.
+3. **노트 보기**: 제목은 파일 이름. 렌더링한 본문, 이미지(로딩 중 자리 표시, 실패 시 다시 시도). GIF는 화면에 보일 때만 재생하고, 확대·직접 열기 화면에서는 일시정지할 수 있다. 이미지가 가리거나 앱이 배경으로 가면 재생을 멈춘다. 위키링크를 탭하면 노트 또는 이미지 화면으로 이동하고, 뒤로 가기는 스택으로 돌아간다. 외부 링크는 브라우저로 연다. 이미지 화면의 저장은 시스템 저장 창으로 원본 파일을 복사하며 위키에는 쓰지 않는다.
 4. **검색**: 파일 이름 부분 일치(대소문자 무시, NFC). 마크다운 결과를 먼저 보여 준다. 최대 200건.
 
 ## 8. 메모리와 대용량 파일
 
 - 트리는 메타데이터 618개 정도라 메모리에 두어도 된다. 파일 본문은 열 때만 받는다.
-- 이미지는 스트리밍으로 디스크에 쓰고, 디코딩할 때 화면 폭 기준으로 다운샘플링한다.
+- 이미지는 스트리밍으로 디스크에 쓰고, Coil이 로컬 파일을 최대 2048픽셀로 디코딩한다. 네트워크 이미지 요청은 추가하지 않는다.
 - 마크다운이 1MB를 넘으면 앞부분 1MB만 렌더링하고 안내 문구를 보인다(한계).
 - 노트 목록은 `LazyColumn`, 본문 블록도 `LazyColumn`으로 그린다.
 
@@ -98,7 +98,7 @@ app/src/main/java/me/sumj/wikiviewer/
   MainActivity.kt, WikiApp.kt (내비게이션)
   data/  SettingsStore.kt, GiteaApi.kt, ApiModels.kt, FileCache.kt, WikiRepository.kt
   markdown/  MarkdownModel.kt, ObsidianParser.kt, InlineParser.kt, LinkResolver.kt
-  ui/  SettingsScreen.kt, BrowserScreen.kt, NoteScreen.kt, MarkdownView.kt, SearchScreen.kt, WikiViewModel.kt
+  ui/  SettingsScreen.kt, BrowserScreen.kt, NoteScreen.kt, ImageScreen.kt, MarkdownView.kt, SearchScreen.kt, WikiViewModel.kt
 app/src/test/.../markdown/  ObsidianParserTest.kt, InlineParserTest.kt, LinkResolverTest.kt
 ```
 

@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -76,19 +77,39 @@ fun BrowserScreen(
             LazyColumn(Modifier.weight(1f)) {
                 items(children, key = { it.key }) { (name, directory) ->
                     val path = if (folder.isEmpty()) name else "$folder/$name"
-                    val markdown = name.endsWith(".md", ignoreCase = true)
-                    val color = when {
-                        directory -> MaterialTheme.colorScheme.onSurface
-                        markdown -> MaterialTheme.colorScheme.primary
-                        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                    val kind = wikiRowKind(name, directory)
+                    val color = when (kind) {
+                        WikiRowKind.Directory, WikiRowKind.Image -> MaterialTheme.colorScheme.onSurface
+                        WikiRowKind.Markdown -> MaterialTheme.colorScheme.primary
+                        WikiRowKind.Other -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                    }
+                    val icon = when (kind) {
+                        WikiRowKind.Directory -> Icons.Default.Folder
+                        WikiRowKind.Markdown -> Icons.AutoMirrored.Filled.InsertDriveFile
+                        WikiRowKind.Image -> Icons.Default.Image
+                        WikiRowKind.Other -> Icons.Default.AttachFile
                     }
                     ListItem(
-                        headlineContent = { Text(name, color = color, fontWeight = if (markdown) FontWeight.Bold else FontWeight.Normal) },
-                        leadingContent = { Icon(
-                            if (directory) Icons.Default.Folder else if (markdown) Icons.AutoMirrored.Filled.InsertDriveFile else Icons.Default.AttachFile,
-                            null, tint = color) },
-                        modifier = Modifier.clickable(enabled = directory || markdown) {
-                            if (directory) folder = path else onNote(path)
+                        headlineContent = {
+                            Text(
+                                name,
+                                color = color,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = if (kind == WikiRowKind.Markdown) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        },
+                        leadingContent = { Icon(icon, null, tint = color) },
+                        modifier = Modifier.clickable(
+                            enabled = kind.openable,
+                            onClickLabel = when (kind) {
+                                WikiRowKind.Directory -> "폴더 열기"
+                                WikiRowKind.Markdown -> "노트 열기"
+                                WikiRowKind.Image -> "이미지 열기"
+                                WikiRowKind.Other -> null
+                            },
+                        ) {
+                            if (kind == WikiRowKind.Directory) folder = path else onNote(path)
                         },
                     )
                 }

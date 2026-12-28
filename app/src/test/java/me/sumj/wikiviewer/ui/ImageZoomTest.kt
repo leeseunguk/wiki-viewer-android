@@ -44,13 +44,4 @@ class ImageZoomTest {
             .transform(1f, Offset.Zero, Offset(200f, 50f), Size(400f, 100f), square)
         assertEquals(Offset(0f, 50f), zoom.offset)
     }
-
-    @Test
-    fun decodeSamplingBoundsBothPortraitAndLandscape() {
-        assertEquals(8, imageSampleSize(100, 12000, 2048))
-        assertEquals(8, imageSampleSize(12000, 100, 2048))
-        assertEquals(1, imageSampleSize(2048, 1024, 2048))
-        assertEquals(2, imageSampleSize(2049, 1024, 2048))
-        assertEquals(1, imageSampleSize(100, 100, 2048))
-    }
 }

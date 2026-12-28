@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.sumj.wikiviewer.markdown.isMarkdownPath
 
@@ -38,13 +39,29 @@ fun SearchScreen(model: WikiViewModel, onBack: () -> Unit, onNote: (String) -> U
             Text("${results.size}개 · 최대 200건", Modifier.padding(horizontal = 16.dp))
             LazyColumn {
                 items(results, key = { it.path }) { entry ->
-                    val md = entry.path.isMarkdownPath()
+                    val name = entry.path.substringAfterLast('/')
+                    val kind = wikiRowKind(name, false)
+                    val color = when (kind) {
+                        WikiRowKind.Markdown -> MaterialTheme.colorScheme.primary
+                        WikiRowKind.Image -> MaterialTheme.colorScheme.onSurface
+                        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                    }
                     ListItem(
-                        headlineContent = { Text(entry.path.substringAfterLast('/'),
-                            fontWeight = if (md) FontWeight.Bold else FontWeight.Normal,
-                            color = if (md) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)) },
-                        supportingContent = { Text(entry.path.substringBeforeLast('/', "")) },
-                        modifier = Modifier.clickable(enabled = md) { onNote(entry.path) },
+                        headlineContent = {
+                            Text(
+                                name,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = if (kind == WikiRowKind.Markdown) FontWeight.Bold else FontWeight.Normal,
+                                color = color,
+                            )
+                        },
+                        supportingContent = {
+                            Text(entry.path.substringBeforeLast('/', ""), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        },
+                        modifier = Modifier.clickable(enabled = kind.openable, onClickLabel = if (kind == WikiRowKind.Image) "이미지 열기" else "노트 열기") {
+                            onNote(entry.path)
+                        },
                     )
                 }
             }

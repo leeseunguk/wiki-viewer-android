@@ -16,9 +16,3 @@ internal data class ImageZoom(val scale: Float = 1f, val offset: Offset = Offset
         return ImageZoom(nextScale, Offset(nextOffset.x.coerceIn(-maxX, maxX), nextOffset.y.coerceIn(-maxY, maxY)))
     }
 }
-
-internal fun imageSampleSize(width: Int, height: Int, maxDimension: Int): Int {
-    var sample = 1
-    while (max(width, height).toLong() > maxDimension.toLong() * sample) sample *= 2
-    return sample
-}

@@ -111,7 +111,7 @@ fun NoteScreen(
                     Text("큰 노트는 앞부분 1MB만 표시합니다", color = MaterialTheme.colorScheme.error)
                 }
                 items(parsed?.blocks.orEmpty()) { block ->
-                    MarkdownBlock(block, model.repository, resolver, path, onWiki, onExternal)
+                    MarkdownBlock(block, model.repository, resolver, path, onWiki, onExternal, model::refresh)
                 }
             }
         }

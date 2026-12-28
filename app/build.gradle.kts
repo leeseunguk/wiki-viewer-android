@@ -10,8 +10,13 @@ android {
         applicationId = "me.sumj.wikiviewer"
         minSdk = 26
         targetSdk = 37
-        versionCode = 6
-        versionName = "1.0.5"
+        versionCode = 7
+        versionName = "1.0.6"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    sourceSets {
+        getByName("test") { kotlin.directories += "src/sharedTest/java" }
+        getByName("androidTest") { kotlin.directories += "src/sharedTest/java" }
     }
     buildFeatures { compose = true }
     testOptions { unitTests.isIncludeAndroidResources = true }
@@ -42,8 +47,13 @@ dependencies {
     implementation(libs.serialization.json)
     implementation(libs.coroutines)
     implementation("ru.noties:jlatexmath-android:0.2.0")
+    implementation(libs.coil)
+    implementation(libs.coil.gif)
+    implementation(libs.coil.svg)
     testImplementation(libs.junit)
     testImplementation("org.robolectric:robolectric:4.16")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
 }

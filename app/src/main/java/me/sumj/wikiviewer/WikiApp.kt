@@ -1,6 +1,5 @@
 package me.sumj.wikiviewer
 
-import android.net.Uri
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -15,7 +14,7 @@ import me.sumj.wikiviewer.ui.*
 fun WikiApp(model: WikiViewModel = viewModel()) {
     val nav = rememberNavController()
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    val open: (String) -> Unit = { path -> nav.navigate("note/${Uri.encode(path)}") }
+    val open: (String) -> Unit = { path -> nav.navigate(wikiRoute(path)) }
     val tree: () -> Unit = { nav.navigate("tree") { launchSingleTop = true } }
     NavHost(nav, startDestination = if (model.settings.hasToken()) "browser" else "settings") {
         composable("settings") {
@@ -32,6 +31,9 @@ fun WikiApp(model: WikiViewModel = viewModel()) {
         composable("tree") { FolderTreeScreen(model, { nav.popBackStack() }, open) }
         composable("note/{path}", arguments = listOf(navArgument("path") { type = NavType.StringType })) { entry ->
             NoteScreen(entry.arguments?.getString("path").orEmpty(), model, { nav.popBackStack() }, open, tree)
+        }
+        composable("image/{path}", arguments = listOf(navArgument("path") { type = NavType.StringType })) { entry ->
+            ImageScreen(entry.arguments?.getString("path").orEmpty(), model) { nav.popBackStack() }
         }
     }
 }

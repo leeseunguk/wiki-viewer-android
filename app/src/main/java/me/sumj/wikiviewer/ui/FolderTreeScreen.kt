@@ -64,11 +64,12 @@ fun FolderTreeScreen(model: WikiViewModel, onBack: () -> Unit, onNote: (String) 
             LazyColumn(Modifier.weight(1f)) {
                 items(visible, key = { it.path }) { item ->
                     val isExpanded = item.path in expanded
-                    val isSelected = item.markdown && item.path == selectedPath
-                    val color = when {
-                        item.directory -> MaterialTheme.colorScheme.onSurface
-                        item.markdown -> MaterialTheme.colorScheme.primary
-                        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                    val kind = wikiRowKind(item.name, item.directory)
+                    val isSelected = kind == WikiRowKind.Markdown && item.path == selectedPath
+                    val color = when (kind) {
+                        WikiRowKind.Directory, WikiRowKind.Image -> MaterialTheme.colorScheme.onSurface
+                        WikiRowKind.Markdown -> MaterialTheme.colorScheme.primary
+                        WikiRowKind.Other -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth()
@@ -78,8 +79,17 @@ fun FolderTreeScreen(model: WikiViewModel, onBack: () -> Unit, onNote: (String) 
                                 selected = isSelected
                                 if (item.directory) stateDescription = if (isExpanded) "펼쳐짐" else "접힘"
                             }
-                            .clickable(enabled = item.directory || item.markdown, role = Role.Button) {
-                                if (item.directory) {
+                            .clickable(
+                                enabled = kind.openable,
+                                role = Role.Button,
+                                onClickLabel = when (kind) {
+                                    WikiRowKind.Directory -> "폴더 열기"
+                                    WikiRowKind.Markdown -> "노트 열기"
+                                    WikiRowKind.Image -> "이미지 열기"
+                                    WikiRowKind.Other -> null
+                                },
+                            ) {
+                                if (kind == WikiRowKind.Directory) {
                                     expanded = ArrayList(expanded.toSet().let {
                                         if (isExpanded) it - item.path else it + item.path
                                     })
@@ -95,14 +105,17 @@ fun FolderTreeScreen(model: WikiViewModel, onBack: () -> Unit, onNote: (String) 
                             contentDescription = null, modifier = Modifier.size(18.dp), tint = color,
                         ) else Spacer(Modifier.width(18.dp))
                         Icon(
-                            if (item.directory) Icons.Default.Folder
-                            else if (item.markdown) Icons.AutoMirrored.Filled.InsertDriveFile
-                            else Icons.Default.AttachFile,
+                            when (kind) {
+                                WikiRowKind.Directory -> Icons.Default.Folder
+                                WikiRowKind.Markdown -> Icons.AutoMirrored.Filled.InsertDriveFile
+                                WikiRowKind.Image -> Icons.Default.Image
+                                WikiRowKind.Other -> Icons.Default.AttachFile
+                            },
                             contentDescription = null, modifier = Modifier.size(20.dp), tint = color,
                         )
                         Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(item.name, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            Text(item.name, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
                             if (item.depth > 5) Text(
