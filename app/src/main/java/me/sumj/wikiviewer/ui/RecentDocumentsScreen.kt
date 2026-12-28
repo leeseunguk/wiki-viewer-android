@@ -14,11 +14,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.sumj.wikiviewer.data.RecentChange
+import me.sumj.wikiviewer.data.RecentDocument
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecentDocumentsScreen(model: WikiViewModel, onBack: () -> Unit, onNote: (String) -> Unit) {
     val state by model.recent.collectAsState()
+    val deviceZone = ZoneId.systemDefault()
     LaunchedEffect(Unit) { model.loadRecent() }
     Scaffold(topBar = {
         TopAppBar(
@@ -34,7 +40,7 @@ fun RecentDocumentsScreen(model: WikiViewModel, onBack: () -> Unit, onNote: (Str
         )
     }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            Text("최근 100개 커밋의 추가·수정 내역 · 최대 30개",
+            Text("최근 100개 커밋의 추가·수정 내역 · 최대 30개 · 기기 시간 기준",
                 Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodySmall)
             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -58,11 +64,7 @@ fun RecentDocumentsScreen(model: WikiViewModel, onBack: () -> Unit, onNote: (Str
                             Column {
                                 Text(document.path.substringBeforeLast('/', ""),
                                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                val label = when (document.change) {
-                                    RecentChange.ADDED -> "추가"
-                                    RecentChange.MODIFIED -> "수정"
-                                }
-                                Text("$label: ${document.changedAt.take(10)}")
+                                Text(formatRecentChange(document, deviceZone))
                             }
                         },
                         modifier = Modifier.clickable { onNote(document.path) },
@@ -74,4 +76,16 @@ fun RecentDocumentsScreen(model: WikiViewModel, onBack: () -> Unit, onNote: (Str
             }
         }
     }
+}
+
+private val recentChangeTime: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.KOREA)
+
+internal fun formatRecentChange(document: RecentDocument, zone: ZoneId): String {
+    val label = when (document.change) {
+        RecentChange.ADDED -> "추가"
+        RecentChange.MODIFIED -> "수정"
+    }
+    val local = Instant.parse(document.changedAt).atZone(zone)
+    return "$label: ${recentChangeTime.format(local)}"
 }
